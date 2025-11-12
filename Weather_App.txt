@@ -1,0 +1,295 @@
+import 'dart:math';
+import 'dart:ui';
+import 'package:flutter/material.dart';
+
+void main() => runApp(const AetherWeatherApp());
+
+class AetherWeatherApp extends StatelessWidget {
+  const AetherWeatherApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Aether Weather',
+      theme: ThemeData(fontFamily: 'Roboto'),
+      home: const WeatherHomePage(),
+    );
+  }
+}
+
+class WeatherHomePage extends StatefulWidget {
+  const WeatherHomePage({super.key});
+
+  @override
+  State<WeatherHomePage> createState() => _WeatherHomePageState();
+}
+
+class _WeatherHomePageState extends State<WeatherHomePage>
+    with SingleTickerProviderStateMixin {
+  final List<Map<String, dynamic>> _cities = [
+    {
+      'name': 'Hyderabad',
+      'temp': 31,
+      'desc': 'Sunny',
+      'icon': Icons.wb_sunny_rounded,
+      'gradient': [Color(0xFFFFD200), Color(0xFFFF7E00)],
+    },
+    {
+      'name': 'Bangalore',
+      'temp': 26,
+      'desc': 'Cloudy',
+      'icon': Icons.cloud_rounded,
+      'gradient': [Color(0xFF5B86E5), Color(0xFF36D1DC)],
+    },
+    {
+      'name': 'Mumbai',
+      'temp': 28,
+      'desc': 'Rainy',
+      'icon': Icons.water_drop_rounded,
+      'gradient': [Color(0xFF667EEA), Color(0xFF64B6FF)],
+    },
+    {
+      'name': 'Delhi',
+      'temp': 20,
+      'desc': 'Foggy',
+      'icon': Icons.waves_rounded,
+      'gradient': [Color(0xFF2C3E50), Color(0xFF4CA1AF)],
+    },
+  ];
+
+  int _currentIndex = 0;
+  late AnimationController _controller;
+  late Animation<double> _fadeAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _fadeAnim = CurvedAnimation(parent: _controller, curve: Curves.easeInOut);
+    _controller.forward();
+  }
+
+  void _nextCity() {
+    setState(() {
+      _currentIndex = (_currentIndex + 1) % _cities.length;
+      _controller.reset();
+      _controller.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final city = _cities[_currentIndex];
+    final time =
+        "${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}";
+
+    return AnimatedContainer(
+      duration: const Duration(seconds: 1),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: city['gradient'],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          child: FadeTransition(
+            opacity: _fadeAnim,
+            // Wrap the main Column in a SingleChildScrollView to allow its content to scroll
+            // if it exceeds the available screen height.
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  children: [
+                    _buildAppBar(city['name'], time),
+                    const SizedBox(height: 30),
+                    _buildWeatherCard(city),
+                    const SizedBox(height: 40),
+                    _buildForecastRow(),
+                    // Removed Spacer as it's not compatible with SingleChildScrollView
+                    // and the bottom navigation is now handled by Scaffold's bottomNavigationBar.
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Moved the bottom navigation bar to Scaffold's bottomNavigationBar property
+        // so it remains fixed at the bottom while the body content scrolls.
+        bottomNavigationBar: _buildBottomNav(),
+      ),
+    );
+  }
+
+  Widget _buildAppBar(String city, String time) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        const Icon(Icons.menu_rounded, color: Colors.white, size: 30),
+        Column(
+          children: [
+            Text(
+              city,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              "Local time: $time",
+              style: const TextStyle(fontSize: 14, color: Colors.white70),
+            ),
+          ],
+        ),
+        const Icon(Icons.notifications_none, color: Colors.white, size: 30),
+      ],
+    );
+  }
+
+  Widget _buildWeatherCard(Map<String, dynamic> city) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(30),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(25),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.25),
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: Colors.white30, width: 1),
+          ),
+          child: Column(
+            children: [
+              Icon(city['icon'], color: Colors.white, size: 90),
+              const SizedBox(height: 20),
+              Text(
+                "${city['temp']}°C",
+                style: const TextStyle(
+                  fontSize: 65,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                city['desc'],
+                style: const TextStyle(fontSize: 22, color: Colors.white70),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: _nextCity,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white.withOpacity(0.85),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(25),
+                  ),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  child: Text(
+                    "Next City",
+                    style: TextStyle(
+                      color: Colors.black,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildForecastRow() {
+    final random = Random();
+    final List<String> days = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+    final List<IconData> icons = [
+      Icons.wb_sunny_rounded,
+      Icons.cloud_rounded,
+      Icons.water_drop_rounded,
+      Icons.storm_rounded,
+      Icons.wb_twilight_rounded,
+    ];
+
+    return SizedBox(
+      height: 150,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: 5,
+        itemBuilder: (context, index) {
+          int temp = 22 + random.nextInt(10);
+          IconData icon = icons[random.nextInt(icons.length)];
+          return Container(
+            width: 110,
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.25),
+              borderRadius: BorderRadius.circular(25),
+              border: Border.all(color: Colors.white30, width: 1),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  days[index],
+                  style: const TextStyle(
+                    fontSize: 18,
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Icon(icon, color: Colors.white, size: 35),
+                const SizedBox(height: 10),
+                Text(
+                  "$temp°C",
+                  style: const TextStyle(fontSize: 20, color: Colors.white),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildBottomNav() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 12),
+      margin: const EdgeInsets.all(18), // Add margin to align with Padding(18) in the body
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.25),
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: Colors.white30),
+      ),
+      child: const Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          Icon(Icons.home_rounded, color: Colors.white, size: 30),
+          Icon(Icons.location_on_rounded, color: Colors.white70, size: 28),
+          Icon(Icons.settings_rounded, color: Colors.white70, size: 28),
+          Icon(Icons.person_rounded, color: Colors.white70, size: 28),
+        ],
+      ),
+    );
+  }
+}
